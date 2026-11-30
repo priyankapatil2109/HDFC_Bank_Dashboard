@@ -1,0 +1,259 @@
+table BankSummary
+	lineageTag: 0564151d-c45d-4f69-95a7-56a7a90a26bb
+
+	measure 'Deposits Cr' = VAR ProductSelected = ISFILTERED('BankSummary'[DepositProductType]) && SELECTEDVALUE('BankSummary'[DepositProductType], "All") <> "All" VAR Amount = IF(ProductSelected, CALCULATE(SUM('BankSummary'[DepositAmount]), 'BankSummary'[MetricFamily] = "DepositProduct"), CALCULATE(SUM('BankSummary'[DepositAmount]), 'BankSummary'[MetricFamily] = "All", REMOVEFILTERS('BankSummary'[DepositProductType]))) RETURN DIVIDE(Amount, 10000000)
+		formatString: #,##0.0 "Cr"
+		lineageTag: 1c3e0db3-eeeb-42bb-a8c4-5ae743de30e3
+
+	measure 'Deposit Target Cr' = VAR ProductSelected = ISFILTERED('BankSummary'[DepositProductType]) && SELECTEDVALUE('BankSummary'[DepositProductType], "All") <> "All" VAR TotalTarget = CALCULATE(SUM('BankSummary'[DepositTarget]), 'BankSummary'[MetricFamily] = "All", REMOVEFILTERS('BankSummary'[DepositProductType])) VAR ProductActual = CALCULATE(SUM('BankSummary'[DepositAmount]), 'BankSummary'[MetricFamily] = "DepositProduct") VAR AllProductActual = CALCULATE(SUM('BankSummary'[DepositAmount]), 'BankSummary'[MetricFamily] = "DepositProduct", REMOVEFILTERS('BankSummary'[DepositProductType])) VAR AllocatedTarget = IF(ProductSelected, TotalTarget * DIVIDE(ProductActual, AllProductActual), TotalTarget) RETURN DIVIDE(AllocatedTarget, 10000000)
+		formatString: #,##0.0 "Cr"
+		lineageTag: 7c4a82e2-054d-4ace-925f-ad442b1c3e82
+
+	measure 'Target Achv %' = DIVIDE([Deposits Cr], [Deposit Target Cr])
+		formatString: 0.00%
+		lineageTag: 66030f0d-8edd-41c5-8717-7f1805ed43a8
+
+	measure 'Transaction Count' = CALCULATE(SUM('BankSummary'[Transactions]), 'BankSummary'[MetricFamily] = "All")
+		formatString: #,##0
+		lineageTag: 872df682-ca5a-48ec-b134-42ef4a0c7188
+
+	measure 'Transaction Amount Cr' = DIVIDE(CALCULATE(SUM('BankSummary'[TransactionAmount]), 'BankSummary'[MetricFamily] = "All"), 10000000)
+		formatString: #,##0.0 "Cr"
+		lineageTag: 796923cc-61be-45b0-b54a-3355204274fe
+
+	measure 'Average Transaction Value' = DIVIDE([Transaction Amount Cr] * 10000000, [Transaction Count])
+		formatString: ₹#,##0
+		lineageTag: 36efb49d-b52b-48e1-ba68-da9fed7315e5
+
+	measure 'Deposit Variance Cr' = [Deposits Cr] - [Deposit Target Cr]
+		formatString: #,##0.0 "Cr"
+		lineageTag: a0837e12-39b1-4e48-a24e-2e98f0837605
+
+	measure 'Deposit Growth YoY %' = VAR CurrentFY = MAXX(ALLSELECTED('BankSummary'[FYStart]), 'BankSummary'[FYStart]) VAR CurrentValue = CALCULATE([Deposits Cr], REMOVEFILTERS('BankSummary'[FiscalYear], 'BankSummary'[FYStart]), 'BankSummary'[FYStart] = CurrentFY) VAR PreviousValue = CALCULATE([Deposits Cr], REMOVEFILTERS('BankSummary'[FiscalYear], 'BankSummary'[FYStart]), 'BankSummary'[FYStart] = EDATE(CurrentFY, -12)) RETURN DIVIDE(CurrentValue - PreviousValue, PreviousValue)
+		formatString: 0.0%
+		lineageTag: e98c2343-a286-4214-b366-f6f814bd11bf
+
+	measure 'Branch Count' = CALCULATE(DISTINCTCOUNT('BankSummary'[BranchID]), 'BankSummary'[MetricFamily] = "All")
+		formatString: #,##0
+		lineageTag: 09372280-0737-4f68-828e-9a9f2263654d
+
+	measure 'Deposit Product Cr' = DIVIDE(CALCULATE(SUM('BankSummary'[DepositAmount]), 'BankSummary'[MetricFamily] = "DepositProduct"), 10000000)
+		formatString: #,##0.0 "Cr"
+		lineageTag: 1b1e2d6b-0d6c-4588-8bc5-30149c493cc0
+
+	measure 'Loan Book Cr' = VAR LatestMonth = CALCULATE(MAX('BankSummary'[MonthSort]), 'BankSummary'[MetricFamily] = "LoanBook") RETURN DIVIDE(CALCULATE(SUM('BankSummary'[OutstandingBalance]), 'BankSummary'[MetricFamily] = "LoanBook", 'BankSummary'[MonthSort] = LatestMonth), 10000000)
+		formatString: #,##0.0 "Cr"
+		lineageTag: a738a7bf-1289-4fa1-a064-f2ff29ef3ef7
+
+	measure 'Loan Trend Cr' = DIVIDE(CALCULATE(SUM('BankSummary'[OutstandingBalance]), 'BankSummary'[MetricFamily] = "LoanBook"), 10000000)
+		formatString: #,##0.0 "Cr"
+		lineageTag: 042de0fc-480b-4ad7-a71d-a502843895a8
+
+	measure 'Loan Accounts' = VAR LatestMonth = CALCULATE(MAX('BankSummary'[MonthSort]), 'BankSummary'[MetricFamily] = "LoanBook") RETURN CALCULATE(SUM('BankSummary'[LoanAccounts]), 'BankSummary'[MetricFamily] = "LoanBook", 'BankSummary'[MonthSort] = LatestMonth)
+		formatString: #,##0
+		lineageTag: f14fa626-7b03-4b0d-9337-f5d674c2d2b1
+
+	measure 'Average Loan Balance' = DIVIDE([Loan Book Cr] * 10000000, [Loan Accounts])
+		formatString: ₹#,##0
+		lineageTag: ab6e79aa-470a-4030-8a73-904a70788949
+
+	measure 'Top Deposit Branch' = VAR BranchTotals = ADDCOLUMNS(VALUES('BankSummary'[BranchName]), "__Deposits", [Deposits Cr]) VAR Winner = TOPN(1, BranchTotals, [__Deposits], DESC, 'BankSummary'[BranchName], ASC) RETURN CONCATENATEX(Winner, 'BankSummary'[BranchName], "")
+		formatString: General
+		lineageTag: adfe698d-6181-4053-97fb-a724c25f03d9
+
+	measure 'EMI Collection Cr' = DIVIDE(CALCULATE(SUM('BankSummary'[EMICollection]), 'BankSummary'[MetricFamily] = "LoanEMIProduct"), 10000000)
+		formatString: #,##0.0 "Cr"
+		lineageTag: 1745a2fe-27b4-4752-a1b3-787f11fb59d7
+
+	measure 'Repayment Events' = CALCULATE(SUM('BankSummary'[RepaymentEvents]), 'BankSummary'[MetricFamily] = "LoanEMIProduct")
+		formatString: #,##0
+		lineageTag: d0b955c3-ba21-4f89-be32-d1d4eb1f4321
+
+	measure 'Transaction Mix Count' = CALCULATE(SUM('BankSummary'[Transactions]), 'BankSummary'[MetricFamily] = "TransactionType")
+		formatString: #,##0
+		lineageTag: b3e8edd8-a058-49f5-a89a-2ba8d581f09a
+
+	column FiscalYear
+		dataType: string
+		lineageTag: f303492c-5712-40aa-8f91-e993c2816e9e
+		summarizeBy: none
+		sourceColumn: FiscalYear
+
+	column FYStart
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 164d6ee7-209f-4565-a047-4d6a0b8190ad
+		summarizeBy: none
+		sourceColumn: FYStart
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Quarter
+		dataType: string
+		lineageTag: b8017b67-f3e3-4a98-b932-aecc4adbcf0f
+		summarizeBy: none
+		sourceColumn: Quarter
+
+	column MonthNum
+		dataType: int64
+		formatString: 0
+		lineageTag: 293604a8-b0d2-4b15-912a-55588cce3dd9
+		summarizeBy: none
+		sourceColumn: MonthNum
+
+	column FiscalMonthNum
+		dataType: int64
+		formatString: 0
+		lineageTag: 33d3b24e-406d-4432-baef-d092e04e9bf5
+		summarizeBy: none
+		sourceColumn: FiscalMonthNum
+
+	column MonthName
+		dataType: string
+		lineageTag: ed11bdd0-3309-4f0a-b0fc-53a01747b406
+		summarizeBy: none
+		sourceColumn: MonthName
+
+	column MonthLabel
+		dataType: string
+		lineageTag: bff59f84-8af6-4d6a-bbc4-28c4fa1f0278
+		summarizeBy: none
+		sourceColumn: MonthLabel
+		sortByColumn: MonthSort
+
+	column MonthSort
+		dataType: int64
+		formatString: 0
+		lineageTag: 473e2eb4-8bc1-4b7d-9c31-fad61f483a98
+		summarizeBy: none
+		sourceColumn: MonthSort
+
+	column BranchID
+		dataType: string
+		lineageTag: ce60663c-260e-4e67-9e5a-b339680e16ce
+		summarizeBy: none
+		sourceColumn: BranchID
+
+	column BranchName
+		dataType: string
+		lineageTag: 93a5f423-cd60-4572-9150-fffdf0d19512
+		summarizeBy: none
+		sourceColumn: BranchName
+
+	column City
+		dataType: string
+		lineageTag: 920a8e38-5dae-4ff6-a79e-a1e8e609fc7b
+		dataCategory: City
+		summarizeBy: none
+		sourceColumn: City
+
+	column Region
+		dataType: string
+		lineageTag: 42070a54-194b-494b-97b5-2a884bf11e0c
+		summarizeBy: none
+		sourceColumn: Region
+
+	column Zone
+		dataType: string
+		lineageTag: cfa67e1e-3d4c-4767-b276-b5f8a4333069
+		summarizeBy: none
+		sourceColumn: Zone
+
+	column MetricFamily
+		dataType: string
+		lineageTag: 0e273e83-b238-464d-ae94-442de98c8d65
+		summarizeBy: none
+		sourceColumn: MetricFamily
+
+	column Product
+		dataType: string
+		lineageTag: adaa8361-29e3-4835-9084-399511d8a16f
+		summarizeBy: none
+		sourceColumn: Product
+
+	column DepositProductType
+		dataType: string
+		lineageTag: 26a7130f-2687-46f1-b783-ec5cf1587421
+		summarizeBy: none
+		sourceColumn: DepositProductType
+
+	column LoanProductType
+		dataType: string
+		lineageTag: b9980ce8-3828-4382-a19e-cf178f98375e
+		summarizeBy: none
+		sourceColumn: LoanProductType
+
+	column TransactionType
+		dataType: string
+		lineageTag: ea5eddfa-755b-4d94-99db-49cc427b21eb
+		summarizeBy: none
+		sourceColumn: TransactionType
+
+	column DepositAmount
+		dataType: double
+		formatString: #,##0.00
+		lineageTag: 34cf54fa-d8dc-4bd7-a164-bce210e1a534
+		summarizeBy: sum
+		sourceColumn: DepositAmount
+
+	column DepositTarget
+		dataType: double
+		formatString: #,##0.00
+		lineageTag: e95bdb8f-c089-42f0-82d2-eb6abd111a2a
+		summarizeBy: sum
+		sourceColumn: DepositTarget
+
+	column Transactions
+		dataType: int64
+		formatString: #,##0
+		lineageTag: 33c9fd32-e1b9-48b4-9ea0-45d356c4c83a
+		summarizeBy: sum
+		sourceColumn: Transactions
+
+	column TransactionAmount
+		dataType: double
+		formatString: #,##0.00
+		lineageTag: 8dade1a4-8064-4bc8-a27d-a806c90c7aea
+		summarizeBy: sum
+		sourceColumn: TransactionAmount
+
+	column EMICollection
+		dataType: double
+		formatString: #,##0.00
+		lineageTag: d9ff85a2-da4d-4ddb-b98e-7afe9856f67b
+		summarizeBy: sum
+		sourceColumn: EMICollection
+
+	column RepaymentEvents
+		dataType: int64
+		formatString: #,##0
+		lineageTag: 0a9ac586-8ade-47f0-9d64-f89e6b956b01
+		summarizeBy: sum
+		sourceColumn: RepaymentEvents
+
+	column OutstandingBalance
+		dataType: double
+		formatString: #,##0.00
+		lineageTag: af572e0e-bc59-4a77-bc80-fd6386ada685
+		summarizeBy: sum
+		sourceColumn: OutstandingBalance
+
+	column LoanAccounts
+		dataType: int64
+		formatString: #,##0
+		lineageTag: 326b9921-2406-4fb2-a179-c6a13a309325
+		summarizeBy: sum
+		sourceColumn: LoanAccounts
+
+	partition BankSummary-Import = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents("C:/Users/maya9/OneDrive/Desktop/PROJECTS/HDFC_Bank_Dashboard/Dataset/BankSummary.csv"), [Delimiter = ",", Columns = 24, Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+					#"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+					#"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers", {{"FiscalYear", type text}, {"FYStart", type date}, {"Quarter", type text}, {"MonthNum", Int64.Type}, {"FiscalMonthNum", Int64.Type}, {"MonthName", type text}, {"MonthLabel", type text}, {"MonthSort", Int64.Type}, {"BranchID", type text}, {"BranchName", type text}, {"City", type text}, {"Region", type text}, {"Zone", type text}, {"MetricFamily", type text}, {"Product", type text}, {"TransactionType", type text}, {"DepositAmount", type number}, {"DepositTarget", type number}, {"Transactions", Int64.Type}, {"TransactionAmount", type number}, {"EMICollection", type number}, {"RepaymentEvents", Int64.Type}, {"OutstandingBalance", type number}, {"LoanAccounts", Int64.Type}}, "en-US"),
+					#"Added Deposit Product Type" = Table.AddColumn(#"Changed Type", "DepositProductType", each if [MetricFamily] = "DepositProduct" then [Product] else "All", type text),
+					#"Added Loan Product Type" = Table.AddColumn(#"Added Deposit Product Type", "LoanProductType", each if List.Contains({"LoanBook", "LoanEMIProduct"}, [MetricFamily]) then [Product] else "All", type text)
+				in
+					#"Added Loan Product Type"
+

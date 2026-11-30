@@ -1,0 +1,5 @@
+relationship ef6624c7-9ad9-40aa-b7b1-b6fe5d2e3620
+	joinOnDateBehavior: datePartOnly
+	fromColumn: BankSummary.FYStart
+	toColumn: LocalDateTable_0f0c3ab4-8190-46e2-b669-731066e2a13e.Date
+
